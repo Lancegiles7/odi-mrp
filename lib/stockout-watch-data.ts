@@ -153,6 +153,10 @@ export async function loadStockoutWatch(): Promise<StockoutData> {
     for (const l of poLines ?? []) {
       const po = poById.get(l.purchase_order_id)
       if (!po || mkt(po.market) !== market) continue
+      // Transfers are represented ONLY through the transfer legs (tIn/tOut below):
+      // a stock-moving transfer here would double (it's also in ledger.transfers),
+      // and a logistics-only transfer shouldn't add destination stock at all.
+      if (po.po_type === 'transfer') continue
       if (!['submitted', 'partially_received'].includes(po.status)) continue
       if (l.short_closed) continue
       const remaining = Number(l.quantity_ordered) - Number(l.quantity_received)
