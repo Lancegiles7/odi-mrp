@@ -54,7 +54,7 @@ function sellout(r: StockoutRow, o: Proj, usePos: boolean): { txt: string; days:
   for (let d = 0; d < 160; d++) {
     const iso = new Date(start.getTime() + d * 86_400_000).toISOString().slice(0, 10)
     if (usePos) for (const i of r.incoming) if (i.date === iso) stock += i.units
-    for (const t of r.outgoing) if (t.date === iso) stock -= t.units   // committed transfer out — always
+    if (usePos) for (const t of r.outgoing) if (t.date === iso) stock -= t.units   // transfer out — only in the incoming view (its funding PO is counted there too)
     stock -= fwdDaily(r, iso, o)
     if (stock < 0) return { txt: fmtD(iso), days: d }
   }
@@ -249,13 +249,9 @@ function Overview({ rows, showMkt, usePos, proj }: { rows: StockoutRow[]; showMk
                 <td className="px-3 py-2">{so.days >= 9999 ? '—' : so.days >= 160 ? '>22 wks' : wks < 0.2 ? 'now' : `~${wks.toFixed(1)} wks`}</td>
                 <td className="px-3 py-2">{so.txt}</td>
                 <td className="px-3 py-2 text-[11px]">
-                  {r.incoming.length > 0 && (
-                    <div className={!usePos ? 'text-gray-400' : ''}>
-                      {r.incoming.map((i, k) => <div key={k} className={!usePos ? 'line-through decoration-gray-300' : ''}>+{nf(i.units)} · {i.date ? fmtD(i.date) : '—'} ({i.po})</div>)}
-                      {!usePos && <div className="text-[9px] uppercase tracking-wide text-gray-400">not counted</div>}
-                    </div>
-                  )}
-                  {r.outgoing.map((o, k) => <div key={`o${k}`} className="text-rose-600">−{nf(o.units)} · {o.date ? fmtD(o.date) : '—'} ({o.po})</div>)}
+                  {r.incoming.map((i, k) => <div key={`i${k}`} className={!usePos ? 'text-gray-400 line-through decoration-gray-300' : ''}>+{nf(i.units)} · {i.date ? fmtD(i.date) : '—'} ({i.po})</div>)}
+                  {r.outgoing.map((o, k) => <div key={`o${k}`} className={`text-rose-600 ${!usePos ? 'line-through decoration-rose-200 opacity-60' : ''}`}>−{nf(o.units)} · {o.date ? fmtD(o.date) : '—'} ({o.po})</div>)}
+                  {!usePos && (r.incoming.length > 0 || r.outgoing.length > 0) && <div className="text-[9px] uppercase tracking-wide text-gray-400">not counted</div>}
                   {r.incoming.length === 0 && r.outgoing.length === 0 && <span className="text-gray-300">— nothing on order</span>}
                 </td>
                 <td className="px-3 py-2"><span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ${PILL[t]}`}>{t === 'red' ? 'AT RISK' : t === 'amber' ? 'WATCH' : 'OK'}</span></td>
@@ -274,7 +270,7 @@ function weeklyStock(r: StockoutRow, weekStarts: Date[], usePos: boolean, proj: 
     for (let k = 0; k < 7; k++) {
       const iso = new Date(s0.getTime() + k * 86_400_000).toISOString().slice(0, 10)
       if (usePos) for (const inc of r.incoming) if (inc.date === iso) stock += inc.units
-      for (const t of r.outgoing) if (t.date === iso) stock -= t.units   // committed transfer out — always
+      if (usePos) for (const t of r.outgoing) if (t.date === iso) stock -= t.units   // transfer out — only in the incoming view (its funding PO is counted there too)
       stock -= fwdDaily(r, iso, proj)
     }
     return stock
