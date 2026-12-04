@@ -144,7 +144,17 @@ function buildRow(
     // Mirror the Production page: balance = received stock + planned production
     // − out. Open POs are shown as "still to receipt" chips only (not counted) —
     // the production plan is what represents expected supply.
-    eom = eom + inbound - outbound - writeoff + transfer
+    //
+    // PLANNED transfer legs are NOT added to a CLOSED/actual month's balance.
+    // A closed month's EOM must reflect what actually moved: received transfers
+    // are already in `inbound` (booked as paired FG receipts, source 'transfer'),
+    // and `trByMonth` only ever holds still-un-received (planned) legs. Adding
+    // them here inflated the closing stock of a product whose transfer was dated
+    // in a now-closed month but never received — e.g. TRN-048 adding +1,974 to
+    // AU Blueberry's Nov close, which then carried forward and hid it (and the
+    // other melts) from Stockout Watch. `transfer`/`transfers` are still carried
+    // on the cell for display. Forecast months DO apply planned legs (below).
+    eom = eom + inbound - outbound - writeoff
     if (inbound || outbound || writeoff || open.length || transfers.length) activity = true
     // Months before an AU row's start are rolled into its opening (stock built
     // ahead of launch), not shown as their own cells.
