@@ -204,6 +204,28 @@ export async function loadStockLedger(scenario: 'ontime' | 'nodelivery' = 'ontim
   const actualMonths   = months.filter((m) => actualThrough != null && m <= actualThrough)
   const forecastMonths = months.filter((m) => actualThrough == null || m > actualThrough)
 
+  // Overdue planned transfers → roll forward to the first forecast month.
+  // `transfers` holds only still-un-received (planned) legs. A leg due in a
+  // now-closed month (≤ actualThrough) is excluded from that month's actual EOM
+  // (a closed month reflects what actually moved), so if it stayed on its
+  // original month it would never reach a forecast cell either and the stock
+  // that's still coming would vanish from the balance. Roll it to the current
+  // (first forecast) month so it reads as still-expected now — exactly how an
+  // overdue open PO's chip is rolled forward above. e.g. TRN-048 (due 30 Nov,
+  // un-received) now shows its 1,974 arriving in December, not lost.
+  const firstForecast = forecastMonths[0] ?? null
+  if (firstForecast && actualThrough) {
+    for (const src of [transfers.NZ, transfers.AU]) {
+      for (const [, bm] of Array.from(src.entries())) {
+        const stale = Array.from(bm.keys()).filter((k) => k <= actualThrough)
+        if (!stale.length) continue
+        const target = bm.get(firstForecast) ?? []
+        for (const k of stale) { for (const leg of bm.get(k)!) target.push(leg); bm.delete(k) }
+        bm.set(firstForecast, target)
+      }
+    }
+  }
+
   // Expo / POS-event sales deplete stock as outbound. Added AFTER actualThrough
   // is fixed so a current-month expo can't flip that month to "closed"; each
   // lands in its own month per market (NZ expo → NZ, Brisbane → AU). Only actual
