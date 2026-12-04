@@ -171,7 +171,14 @@ function buildRow(
     const open = openByMonth?.get(m) ?? []
     const stillToReceipt = open.filter((o) => !o.partial)
     const partialReceipt = open.filter((o) => o.partial)
-    const expected = stillToReceipt.reduce((s, o) => s + o.remaining, 0)
+    // Expected supply = the remaining on EVERY open PO, including the still-to-come
+    // portion of a partially-received one. (The split above is only for the display
+    // chips — "still to receipt" vs "partial receipt".) A partial PO's outstanding
+    // units are real incoming stock, so they must count; previously only non-partial
+    // POs were summed, which dropped e.g. PO-177's 4,232 beef / 4,352 chicken still
+    // to come and drove AUS noodles negative. The max() against the production plan
+    // below still stops a plan and the PO that backs it being double-counted.
+    const expected = open.reduce((s, o) => s + o.remaining, 0)
     const transfers = trByMonth?.get(m) ?? []
     const transfer = transfers.reduce((s, t) => s + t.units, 0)
     // Supply = stock already RECEIVED this month (always counts — it's real) PLUS
