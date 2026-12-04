@@ -82,10 +82,10 @@ function initBatches(l: LineRow): BatchState[] {
     coa_error: null,
   })
   if (l.saved_batches.length) return l.saved_batches.map((b) => blank(b))
-  // Fresh line → one batch pre-filled to the full ordered (or current received) qty.
-  const b = blank()
-  b.units = String(l.quantity_received > 0 ? l.quantity_received : l.quantity_ordered)
-  return [b]
+  // Fresh line → one BLANK batch. The received qty stays 0 until the user types
+  // in what actually arrived (no pre-fill — a blank line must read as 0, and
+  // hitting Save without entering anything must not receive the whole order).
+  return [blank()]
 }
 
 /** Stable signature of what would be saved, to detect which lines changed. */
@@ -112,7 +112,7 @@ export function ReceiveForm({ poId, poNumber, supplierName, isTransfer = false, 
         received_date:     l.saved_received_date ?? today,
         invoice_unit_cost: l.unit_cost,
         note:              '',
-        received:          l.quantity_received > 0 ? l.quantity_received : l.quantity_ordered,
+        received:          l.quantity_received,
         batches:           isTransfer ? [] : initBatches(l),
       }
     }
@@ -255,8 +255,10 @@ export function ReceiveForm({ poId, poNumber, supplierName, isTransfer = false, 
               const priceDelta = (priceDrift && l.unit_cost != null && s.invoice_unit_cost != null) ? s.invoice_unit_cost - l.unit_cost : 0
               const changed = rec !== l.quantity_received || (!isTransfer && stateBatchSig(s.batches) !== savedBatchSig(l.saved_batches))
               const flagged = qtyOver || priceDrift
+              // Line is done (nothing more to come): saved fully-received, or closed short.
+              const savedDone = l.quantity_received >= l.quantity_ordered || l.saved_short_closed
               return (
-                <tr key={l.id} className={`border-t border-gray-100 align-top ${flagged ? 'bg-amber-50/40' : ''}`}>
+                <tr key={l.id} className={`border-t border-gray-100 align-top ${flagged ? 'bg-amber-50/40' : savedDone && !changed ? 'bg-emerald-50/30' : ''}`}>
                   <td className="px-4 py-2">
                     <div className="font-medium">{l.label}</div>
                     {l.sku && <div className="text-[10px] text-gray-500 font-mono">{l.sku}</div>}
@@ -272,11 +274,14 @@ export function ReceiveForm({ poId, poNumber, supplierName, isTransfer = false, 
                         {s.batches.length > 1 && <div className="text-[9px] font-normal text-gray-400">sum of {s.batches.length} batches</div>}
                       </div>
                     )}
-                    {l.quantity_received > 0 && <div className="text-[10px] text-gray-400 mt-0.5">was {l.quantity_received.toLocaleString()}</div>}
+                    {l.quantity_received > 0 && rec !== l.quantity_received && <div className="text-[10px] text-gray-400 mt-0.5">was {l.quantity_received.toLocaleString()} received</div>}
                     {qtyOver && <div className="text-[10px] text-amber-800 mt-0.5">⚠ over order by {(rec - l.quantity_ordered).toLocaleString()}</div>}
+                    {!isShort && !qtyOver && (
+                      <div className="mt-1 inline-block text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">✓ Received in full — nothing more to come</div>
+                    )}
                     {isShort && !isTransfer && (s.short_closed ? (
-                      <div className="mt-1 text-[10px] text-emerald-800">✓ shortfall {(l.quantity_ordered - rec).toLocaleString()} closed off
-                        <button type="button" onClick={() => updateRow(l.id, { short_closed: false })} className="ml-1 underline text-emerald-700 hover:text-emerald-900">reopen</button>
+                      <div className="mt-1 inline-block text-[10px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">✓ Closed — nothing more to come <span className="font-normal">· {(l.quantity_ordered - rec).toLocaleString()} written off</span>
+                        <button type="button" onClick={() => updateRow(l.id, { short_closed: false })} className="ml-1 underline font-normal text-emerald-700 hover:text-emerald-900">reopen</button>
                       </div>
                     ) : (
                       <div className="mt-1">
