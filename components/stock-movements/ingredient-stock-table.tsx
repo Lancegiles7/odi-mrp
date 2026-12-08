@@ -53,6 +53,8 @@ export function IngredientStockTable({ ledger, group, entityType = 'ingredient' 
   // Total stock holding $ = sum of every ingredient's EOM value (NZ + AUS in
   // NZ$) — across ALL ingredients, independent of the search filter.
   const monthTotal = (m: string) => rows.reduce((s, r) => s + (r.total.cells[m]?.value ?? 0), 0)
+  const monthIn    = (m: string) => rows.reduce((s, r) => s + (r.total.cells[m]?.inboundValue ?? 0), 0)
+  const monthOut   = (m: string) => rows.reduce((s, r) => s + (r.total.cells[m]?.outValue ?? 0), 0)
   const todayMonth = new Date().toISOString().slice(0, 7) + '-01'
   const currentMonth = months.includes(todayMonth) ? todayMonth : months[0]
 
@@ -70,7 +72,9 @@ export function IngredientStockTable({ ledger, group, entityType = 'ingredient' 
               {months.map((m) => (
                 <div key={m} className={`text-right px-2 py-1 rounded shrink-0 ${m === currentMonth ? 'bg-emerald-50' : ''}`}>
                   <div className="text-[9px] uppercase tracking-wide text-gray-400">{label(m)}</div>
-                  <div className="text-xs font-medium text-gray-700 tabular-nums">{money(monthTotal(m), 'NZ$')}</div>
+                  <div className="text-[10px] text-emerald-700 tabular-nums leading-tight" title="Value of stock received this month — POs + manual + transfers in (NZ$)">In {money(monthIn(m), 'NZ$')}</div>
+                  <div className="text-[10px] text-rose-600 tabular-nums leading-tight" title="Value of stock transferred out to the other market this month, NZ↔AU (NZ$)">Out {money(monthOut(m), 'NZ$')}</div>
+                  <div className="text-xs font-medium text-gray-700 tabular-nums leading-tight" title="Closing stock value (NZ$)">EOM {money(monthTotal(m), 'NZ$')}</div>
                 </div>
               ))}
             </div>
@@ -92,7 +96,7 @@ export function IngredientStockTable({ ledger, group, entityType = 'ingredient' 
         </div>
         {query && <span className="text-xs text-gray-500">{filtered.length} match{filtered.length === 1 ? '' : 'es'}</span>}
         <span className="text-xs text-gray-500 hidden lg:inline">
-          Opening + received − used − wastage = system · enter your month-end count to override · click a row to see the SKUs using it
+          Opening + in − used − wastage − out = system · In: <span className="text-emerald-700">green = from a PO</span>, <span className="text-amber-600">amber = typed</span> · Out = transfers to the other market · enter your month-end count to override
         </span>
       </div>
 
@@ -123,7 +127,7 @@ export function IngredientStockTable({ ledger, group, entityType = 'ingredient' 
                   {months.map((m, i) => (
                     <Fragment key={m}>
                       <th className={`top-7 sticky z-30 bg-gray-50 px-1.5 py-1.5 text-right text-[9px] font-semibold text-gray-400 uppercase border-b border-gray-200 ${i > 0 ? 'border-l-2 border-emerald-200' : ''}`}>In</th>
-                      <th className="top-7 sticky z-30 bg-gray-50 px-1.5 py-1.5 text-right text-[9px] font-semibold text-rose-400 uppercase border-b border-gray-200" title="Leaving on a transfer to the other market">Out</th>
+                      <th className="top-7 sticky z-30 bg-gray-50 px-1.5 py-1.5 text-right text-[9px] font-semibold text-rose-400 uppercase border-b border-gray-200" title="Out — stock shipped to the other market on a transfer (NZ↔AU). Not waste (own column) and not used.">Out</th>
                       <th className="top-7 sticky z-30 bg-gray-50 px-1.5 py-1.5 text-right text-[9px] font-semibold text-gray-400 uppercase border-b border-gray-200">Used</th>
                       <th className="top-7 sticky z-30 bg-gray-50 px-1.5 py-1.5 text-right text-[9px] font-semibold text-gray-400 uppercase border-b border-gray-200">Waste</th>
                       <th className="top-7 sticky z-30 bg-gray-50 px-1.5 py-1.5 text-right text-[9px] font-semibold text-gray-400 uppercase border-b border-gray-200">Sys</th>
@@ -253,12 +257,24 @@ function MarketRow({ row, market, data, cur, months, uomLabel, head, showName, i
           <Fragment key={m}>
             <td className={`px-1 py-0.5 text-right ${rowBorder} ${i > 0 ? 'border-l-2 border-emerald-100' : ''}`}>
               {editable ? (
-                <div>
+                <div className="flex flex-col items-end gap-0.5">
+                  {c.inboundPo > 0 && (
+                    <span className="text-emerald-700 font-semibold leading-none" title="From a purchase order — received through Procurement">
+                      {nf(c.inboundPo)} <span className="text-[8px] font-bold text-emerald-600 align-middle">PO</span>
+                    </span>
+                  )}
                   <ManualCell entity={row.entity_id} market={market} month={m} field="inbound" units={c.inboundManual || null} comment={c.inboundComment} tone="inbound" uom={uomLabel} />
-                  {c.inboundPo > 0 && <div className="text-[8px] text-emerald-600 leading-none mt-0.5">+{nf(c.inboundPo)} PO</div>}
-                  {c.transferIn > 0 && <div className="text-[8px] text-teal-600 leading-none mt-0.5">+{nf(c.transferIn)} transfer</div>}
+                  {c.inboundManual > 0 && <div className="text-[8px] text-amber-600 font-semibold leading-none">typed</div>}
+                  {c.transferIn > 0 && <div className="text-[8px] text-teal-600 leading-none">+{nf(c.transferIn)} transfer</div>}
                 </div>
-              ) : <span className="text-emerald-700">{nf(c.inbound + c.transferIn)}</span>}
+              ) : (
+                <span className="leading-none">
+                  {c.inboundPo > 0 && <span className="text-emerald-700 font-semibold">{nf(c.inboundPo)}</span>}
+                  {c.inboundManual > 0 && <span className="text-amber-600">{c.inboundPo > 0 ? ' +' : ''}{nf(c.inboundManual)}</span>}
+                  {c.transferIn > 0 && <span className="text-teal-600">{(c.inboundPo || c.inboundManual) ? ' +' : ''}{nf(c.transferIn)}</span>}
+                  {!c.inboundPo && !c.inboundManual && !c.transferIn && <span className="text-gray-300">—</span>}
+                </span>
+              )}
             </td>
             <td className={`px-1.5 py-1 text-right ${rowBorder}`} title={c.transferOut ? 'Leaving on a transfer to the other market' : undefined}>
               {c.transferOut > 0 ? <span className="text-rose-600 font-medium">−{nf(c.transferOut)}</span> : <span className="text-gray-300">—</span>}
@@ -306,10 +322,10 @@ function ManualCell({ entity, market, month, field, units, comment, tone, uom, p
   }
   const hasComment = (comment ?? '').trim().length > 0
   const border = tone === 'waste' ? 'border-rose-200 focus:border-rose-400'
-    : tone === 'inbound' ? 'border-emerald-200 focus:border-emerald-400'
+    : tone === 'inbound' ? (units != null ? 'border-amber-400 focus:border-amber-500' : 'border-gray-200 focus:border-amber-400')
     : 'border-violet-200 focus:border-violet-400'
   const text = tone === 'waste' ? 'text-rose-700'
-    : tone === 'inbound' ? (units != null ? 'text-emerald-700 font-semibold' : 'text-gray-500')
+    : tone === 'inbound' ? (units != null ? 'text-amber-700 font-semibold' : 'text-gray-400')
     : (units != null ? 'text-violet-700 font-semibold' : 'text-gray-500')
   const cmtLabel = tone === 'waste' ? 'Why wasted' : tone === 'inbound' ? 'Received without a PO — note' : 'Why the count differs'
   const cmtPlaceholder = tone === 'waste' ? (entityType === 'packaging' ? 'e.g. damaged cartons' : 'e.g. spoiled at Brand Nation') : tone === 'inbound' ? 'e.g. sample stock in, no PO' : (entityType === 'packaging' ? 'e.g. recount — 200 short' : 'e.g. recount — 5kg short')

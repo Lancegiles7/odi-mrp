@@ -39,7 +39,9 @@ export interface IngCell {
   system: number
   counted: number | null
   eom: number
-  value: number            // NZ row → NZD, AU row → AUD, Total row → NZD
+  value: number            // EOM $: NZ row → NZD, AU row → AUD, Total row → NZD
+  inboundValue: number     // In $  = (inbound + transferIn) × unit cost (same currency as value)
+  outValue: number         // Out $ = transferOut × unit cost — cross-market transfers only
   wastageComment: string | null
   countComment: string | null
   drivers: IngDriver[]
@@ -285,6 +287,7 @@ export async function loadIngredientStockLedger(): Promise<IngStockLedger> {
           transferIn: round(transferIn, 3), transferOut: round(transferOut, 3),
           used: round(used, 3), wastage: adj.wastage,
           system, counted: adj.counted, eom: round(eom, 3), value: round(eom * cost, 2),
+          inboundValue: round((inbound + transferIn) * cost, 2), outValue: round(transferOut * cost, 2),
           wastageComment: adj.wComment, countComment: adj.cComment, drivers,
         }
         prevEom = eom
@@ -306,6 +309,7 @@ export async function loadIngredientStockLedger(): Promise<IngStockLedger> {
         used: round(a.used + b.used, 3),
         wastage: round(a.wastage + b.wastage, 3), system: round(a.system + b.system, 3),
         counted: null, eom: round(a.eom + b.eom, 3), value: round(a.value + b.value * fx, 2),
+        inboundValue: round(a.inboundValue + b.inboundValue * fx, 2), outValue: round(a.outValue + b.outValue * fx, 2),
         wastageComment: null, countComment: null, drivers: [],
       }
     }
