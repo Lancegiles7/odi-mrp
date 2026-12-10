@@ -55,6 +55,7 @@ export function IngredientStockTable({ ledger, group, entityType = 'ingredient' 
   const monthTotal = (m: string) => rows.reduce((s, r) => s + (r.total.cells[m]?.value ?? 0), 0)
   const monthIn    = (m: string) => rows.reduce((s, r) => s + (r.total.cells[m]?.inboundValue ?? 0), 0)
   const monthOut   = (m: string) => rows.reduce((s, r) => s + (r.total.cells[m]?.outValue ?? 0), 0)
+  const monthUsed  = (m: string) => rows.reduce((s, r) => s + (r.total.cells[m]?.usedValue ?? 0), 0)
   const todayMonth = new Date().toISOString().slice(0, 7) + '-01'
   const currentMonth = months.includes(todayMonth) ? todayMonth : months[0]
 
@@ -73,6 +74,7 @@ export function IngredientStockTable({ ledger, group, entityType = 'ingredient' 
                 <div key={m} className={`text-right px-2 py-1 rounded shrink-0 ${m === currentMonth ? 'bg-emerald-50' : ''}`}>
                   <div className="text-[9px] uppercase tracking-wide text-gray-400">{label(m)}</div>
                   <div className="text-[10px] text-emerald-700 tabular-nums leading-tight" title="Value of stock received this month — POs + manual + transfers in (NZ$)">In {money(monthIn(m), 'NZ$')}</div>
+                  <div className="text-[10px] text-blue-600 tabular-nums leading-tight" title={`Value of ${isPkg ? 'packaging' : 'ingredients'} used in production this month (NZ$)`}>Used {money(monthUsed(m), 'NZ$')}</div>
                   <div className="text-[10px] text-rose-600 tabular-nums leading-tight" title="Value of stock transferred out to the other market this month, NZ↔AU (NZ$)">Out {money(monthOut(m), 'NZ$')}</div>
                   <div className="text-xs font-medium text-gray-700 tabular-nums leading-tight" title="Closing stock value (NZ$)">EOM {money(monthTotal(m), 'NZ$')}</div>
                 </div>

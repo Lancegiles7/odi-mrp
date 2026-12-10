@@ -155,7 +155,7 @@ export async function loadPackagingStockLedger(): Promise<IngStockLedger> {
           transferIn: 0, transferOut: 0,   // packaging isn't moved cross-market in the ledger
           used: round(used, 3), wastage: adj.wastage,
           system, counted: adj.counted, eom: round(eom, 3), value: round(eom * cost, 2),
-          inboundValue: round(inbound * cost, 2), outValue: 0,
+          inboundValue: round(inbound * cost, 2), outValue: 0, usedValue: round(used * cost, 2),
           wastageComment: adj.wComment, countComment: adj.cComment, drivers,
         }
         prevEom = eom
@@ -176,7 +176,7 @@ export async function loadPackagingStockLedger(): Promise<IngStockLedger> {
         used: round(a.used + b.used, 3),
         wastage: round(a.wastage + b.wastage, 3), system: round(a.system + b.system, 3),
         counted: null, eom: round(a.eom + b.eom, 3), value: round(a.value + b.value * fx, 2),
-        inboundValue: round(a.inboundValue + b.inboundValue * fx, 2), outValue: 0,
+        inboundValue: round(a.inboundValue + b.inboundValue * fx, 2), outValue: 0, usedValue: round(a.usedValue + b.usedValue * fx, 2),
         wastageComment: null, countComment: null, drivers: [],
       }
     }
