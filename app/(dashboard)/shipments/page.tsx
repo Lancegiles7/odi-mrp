@@ -49,9 +49,11 @@ export default async function ShipmentsPage() {
                   uom: 'u',
                   tag: it.kind === 'transfer' ? 'TRN' : 'PO',
                 }))
+                const done = s.status === 'arrived'
+                const dim = done ? 'opacity-60' : ''
                 return (
-                <tr key={s.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
-                  <td className="px-4 py-2.5">
+                <tr key={s.id} className={`border-b border-gray-100 last:border-0 ${done ? 'bg-emerald-50/40' : 'hover:bg-gray-50'}`}>
+                  <td className={`px-4 py-2.5 ${dim}`}>
                     <span className="inline-flex items-center gap-2">
                       <POQuickView
                         poNumber={s.shipment_number}
@@ -67,13 +69,13 @@ export default async function ShipmentsPage() {
                       <Link href={`/shipments/${s.id}`} className="font-semibold text-emerald-800 hover:underline">{s.shipment_number}</Link>
                     </span>
                   </td>
-                  <td className="px-3 py-2.5"><RouteFlags direction={s.direction} /></td>
-                  <td className="px-3 py-2.5"><FreightBadge containerType={s.container_type} /></td>
-                  <td className="px-3 py-2.5 whitespace-nowrap">{fmtDate(s.depart_date)}</td>
-                  <td className="px-3 py-2.5 whitespace-nowrap">{fmtDate(s.arrive_date)}</td>
+                  <td className={`px-3 py-2.5 ${dim}`}><RouteFlags direction={s.direction} /></td>
+                  <td className={`px-3 py-2.5 ${dim}`}><FreightBadge containerType={s.container_type} /></td>
+                  <td className={`px-3 py-2.5 whitespace-nowrap ${dim}`}>{fmtDate(s.depart_date)}</td>
+                  <td className={`px-3 py-2.5 whitespace-nowrap ${dim}`}>{fmtDate(s.arrive_date)}</td>
                   <td className="px-3 py-2.5"><StatusPill status={s.status} /></td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{s.transfer_count}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums font-medium">{s.total_units.toLocaleString()}</td>
+                  <td className={`px-3 py-2.5 text-right tabular-nums ${dim}`}>{s.transfer_count}</td>
+                  <td className={`px-4 py-2.5 text-right tabular-nums font-medium ${dim}`}>{s.total_units.toLocaleString()}</td>
                 </tr>
                 )
               })}

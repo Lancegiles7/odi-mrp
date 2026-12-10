@@ -31,6 +31,18 @@ const STATUS_STYLE: Record<ShipmentStatus, string> = {
 }
 
 export function StatusPill({ status }: { status: ShipmentStatus }) {
+  // Arrived = done → green tick instead of a pill (the row is also softened).
+  if (status === 'arrived') {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700">
+        <svg viewBox="0 0 24 24" className="h-[15px] w-[15px]">
+          <circle cx="12" cy="12" r="10" fill="#ecfdf5" stroke="#a7f3d0" strokeWidth="1.5" />
+          <path d="M17 9l-5.5 6L8 12" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        Arrived
+      </span>
+    )
+  }
   return <span className={`text-[10.5px] font-semibold rounded-full px-2.5 py-0.5 ${STATUS_STYLE[status]}`}>{status[0].toUpperCase() + status.slice(1)}</span>
 }
 
