@@ -229,7 +229,9 @@ function MarketRow({ row, market, data, cur, months, uomLabel, head, showName, i
     : market === 'AU'
       ? <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 border border-sky-200">AUS</span>
       : <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-gray-200 text-gray-700">TOTAL</span>
-  const bg = market === 'AU' ? 'bg-sky-50/30' : isTotal ? 'bg-gray-50' : 'bg-white'
+  // Opaque backgrounds are required: the Name + Opening columns are sticky, so a
+  // translucent fill lets the scrolling value columns bleed through underneath.
+  const bg = market === 'AU' ? 'bg-sky-50' : isTotal ? 'bg-gray-50' : 'bg-white'
   const editable = market !== 'TOTAL'
   // Solid divider above each ingredient block; thin separators between its market rows.
   const topB = topDivider ? ' border-t-2 border-gray-300' : ''
