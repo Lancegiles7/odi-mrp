@@ -383,16 +383,17 @@ export async function loadProducedUnits(supabase: ReturnType<typeof createClient
   const normMonth = (m: string) => m.slice(0, 7) + '-01'
   const actualNz = new Map<string, Map<string, number>>()
   const actualAu = new Map<string, Map<string, number>>()
-  let actualThrough: string | null = null
   for (const r of fgReceipts ?? []) {
     const m = normMonth(r.received_month)
-    if (!actualThrough || m > actualThrough) actualThrough = m
     const map = r.market === 'AU' ? actualAu : actualNz
     if (!map.has(r.product_id)) map.set(r.product_id, new Map())
     const pm = map.get(r.product_id)!
     pm.set(m, (pm.get(m) ?? 0) + Number(r.units || 0))
   }
-  const actual = (map: Map<string, Map<string, number>>, pid: string, m: string) => map.get(pid)?.get(m) ?? 0
+  // Current-month boundary: strictly earlier months are "closed" (actual receipts
+  // only); this month and later fall back to the production plan where a product
+  // hasn't been received yet.
+  const nowMonth = new Date().toISOString().slice(0, 7) + '-01'
 
   // ── Produced units per product per month, split by build market ──
   const prodIdxNz = indexProduction(((production ?? []) as Array<{ market: string | null }>).filter((r) => (r.market ?? 'NZ') !== 'AU') as never[])
@@ -408,20 +409,29 @@ export async function loadProducedUnits(supabase: ReturnType<typeof createClient
     // 'BOTH'/unset keep the per-market production split.
     const mm = (p as { manufacture_market: string | null }).manufacture_market
     for (const m of calcMonths) {
-      // Closed months (≤ the last actual receipt) use what was really produced;
-      // future months fall back to the production plan.
-      const isActual = actualThrough != null && m <= actualThrough
-      const nz = isActual ? actual(actualNz, p.id, m) : (getProductionCell(prodIdxNz, p.id, m) || 0)
-      const au = isActual ? actual(actualAu, p.id, m) : (isDual ? (getProductionCell(prodIdxAu, p.id, m) || 0) : 0)
+      // Per product / market: once a product has been RECEIVED in a month, its
+      // production (and ingredient consumption) follows the ACTUAL receipted
+      // quantity — even if that differs from what was ordered/planned. Until then
+      // it follows the production plan. Strictly PAST months stay on actuals only
+      // (0 if nothing was received), so history can't change; the current and
+      // future months fall back to the plan so planned-but-not-yet-received
+      // production (e.g. noodles ordered for this month) still draws stock down.
+      const openMonth = m >= nowMonth
+      const recNz = actualNz.get(p.id)?.get(m)              // undefined until received
+      const recAu = actualAu.get(p.id)?.get(m)
+      const planNz = getProductionCell(prodIdxNz, p.id, m) || 0
+      const planAu = isDual ? (getProductionCell(prodIdxAu, p.id, m) || 0) : 0
+      const nz = recNz != null ? recNz : (openMonth ? planNz : 0)
+      const au = recAu != null ? recAu : (openMonth ? planAu : 0)
       if (mm === 'AU' && isDual) {
-        // Made in AU. The plan combines NZ+AU demand (all built in AU). Actuals
-        // count AU production ONLY — a NZ receipt for this product is a transfer-in
-        // of stock already made (and counted) in AU, not new production.
-        const made = isActual ? au : nz + au
+        // Made in AU. The plan combines NZ+AU demand (all built in AU). A NZ receipt
+        // for this product is a transfer-in of stock already made in AU, not new
+        // production — so actuals use the AU receipt only.
+        const made = recAu != null ? recAu : (openMonth ? planNz + planAu : 0)
         if (made) unitsAu.get(m)!.set(p.id, made)
       } else if (mm === 'NZ') {
-        // Made in NZ — the mirror: actuals count NZ production only.
-        const made = isActual ? nz : nz + au
+        // Made in NZ — the mirror.
+        const made = recNz != null ? recNz : (openMonth ? planNz + planAu : 0)
         if (made) unitsNz.get(m)!.set(p.id, made)
       } else {
         if (nz) unitsNz.get(m)!.set(p.id, nz)
