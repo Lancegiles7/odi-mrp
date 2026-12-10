@@ -9,6 +9,8 @@ export interface QuickViewLine {
   qty: number
   uom?: string | null
   unitCost?: number | null
+  /** Optional little badge before the name (e.g. "TRN" / "PO" on a shipment peek). */
+  tag?: string | null
 }
 
 interface Props {
@@ -23,6 +25,8 @@ interface Props {
   footerLeft?: string | null
   href: string
   isTransfer: boolean
+  /** Footer label override: "Open full {openLabel} →". Defaults to transfer/PO. */
+  openLabel?: string
 }
 
 const POP_WIDTH = 320
@@ -32,7 +36,7 @@ const POP_WIDTH = 320
 // rendered in a portal with fixed positioning so the table's overflow-hidden
 // (rounded corners) can't clip it.
 export function POQuickView({
-  poNumber, subtitle, legs, lines, totalUnits, totalCost, footerLeft, href, isTransfer,
+  poNumber, subtitle, legs, lines, totalUnits, totalCost, footerLeft, href, isTransfer, openLabel,
 }: Props) {
   const [open, setOpen] = useState(false)
   const [coords, setCoords] = useState<{ top: number; left: number } | null>(null)
@@ -106,7 +110,12 @@ export function POQuickView({
             ) : (
               lines.map((l, i) => (
                 <div key={i} className="flex justify-between gap-2.5 border-t border-gray-50 px-3 py-1.5 text-xs first:border-t-0">
-                  <span className="truncate text-gray-700">{l.name}</span>
+                  <span className="flex min-w-0 items-center gap-1.5 text-gray-700">
+                    {l.tag && (
+                      <span className={`shrink-0 rounded px-1 py-px text-[9px] font-bold ${l.tag === 'TRN' ? 'bg-emerald-50 text-emerald-700' : 'bg-orange-50 text-orange-700'}`}>{l.tag}</span>
+                    )}
+                    <span className="truncate">{l.name}</span>
+                  </span>
                   <span className="whitespace-nowrap font-semibold tabular-nums text-gray-900">
                     {nf(l.qty)}{l.uom ? ` ${l.uom}` : ''}
                     {l.unitCost != null && l.unitCost > 0 && (
@@ -130,7 +139,7 @@ export function POQuickView({
           <div className="flex items-center justify-between gap-2 rounded-b-lg border-t border-gray-100 px-3 py-2 text-[11.5px]">
             {footerLeft ? <span className="truncate text-gray-500">{footerLeft}</span> : <span />}
             <Link href={href} className="whitespace-nowrap font-semibold text-emerald-700 hover:underline">
-              Open full {isTransfer ? 'transfer' : 'PO'} →
+              Open full {openLabel ?? (isTransfer ? 'transfer' : 'PO')} →
             </Link>
           </div>
         </div>,

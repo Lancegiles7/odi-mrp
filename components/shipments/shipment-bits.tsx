@@ -1,4 +1,4 @@
-import type { ShipmentDirection, ShipmentStatus } from '@/lib/shipments'
+import type { ShipmentDirection, ShipmentStatus, ContainerType } from '@/lib/shipments'
 
 export const DIRECTION_LABEL: Record<ShipmentDirection, string> = {
   AU_TO_NZ: 'Australia → New Zealand',
@@ -32,4 +32,26 @@ const STATUS_STYLE: Record<ShipmentStatus, string> = {
 
 export function StatusPill({ status }: { status: ShipmentStatus }) {
   return <span className={`text-[10.5px] font-semibold rounded-full px-2.5 py-0.5 ${STATUS_STYLE[status]}`}>{status[0].toUpperCase() + status.slice(1)}</span>
+}
+
+// Air vs sea, read from the shipment's container/freight type — no separate field.
+// air → Air freight · 40ft/20ft/lcl → Sea freight · other/unset → —
+export function FreightBadge({ containerType }: { containerType: ContainerType | null }) {
+  if (containerType === 'air') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-bold rounded-full px-2.5 py-0.5 bg-indigo-50 text-indigo-700 whitespace-nowrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-[13px] w-[13px]"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" /></svg>
+        Air freight
+      </span>
+    )
+  }
+  if (containerType === '40ft' || containerType === '20ft' || containerType === 'lcl') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[11px] font-bold rounded-full px-2.5 py-0.5 bg-cyan-50 text-cyan-700 whitespace-nowrap">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-[13px] w-[13px]"><path d="M3 15l2-5h14l2 5" /><path d="M2 18s1.5 2 4 2 4-2 4-2 1.5 2 4 2 4-2 4-2" /><path d="M12 3v7" /></svg>
+        Sea freight
+      </span>
+    )
+  }
+  return <span className="text-[11px] font-semibold text-gray-300">—</span>
 }

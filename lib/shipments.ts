@@ -36,6 +36,7 @@ const SHIPMENT_COLS = 'id, shipment_number, direction, depart_date, arrive_date,
 export interface ShipmentListRow extends Shipment {
   transfer_count: number
   total_units: number
+  items: ShipmentTransfer[]   // orders loaded on the shipment — powers the quick-view peek
 }
 
 export interface ShipmentTransfer {
@@ -142,19 +143,24 @@ export async function listShipments(): Promise<ShipmentListRow[]> {
 
   const { data: pos } = await supabase
     .from('purchase_orders')
-    .select('id, shipment_id')
-    .not('shipment_id', 'is', null) as { data: Array<{ id: string; shipment_id: string }> | null }
+    .select(CHIP_COLS)
+    .not('shipment_id', 'is', null)
+    .order('po_number') as { data: POChip[] | null }
   const poRows = pos ?? []
-  const unitsByPo = await contentsAndUnits(poRows.map((p) => p.id))
+  const byPo = await contentsAndUnits(poRows.map((p) => p.id))
+  const names = await siteNames(poRows.flatMap((p) => [p.supplier_id ?? '', p.destination_supplier_id ?? '']))
 
-  const byShip = new Map<string, { count: number; units: number }>()
+  const byShip = new Map<string, ShipmentTransfer[]>()
   for (const p of poRows) {
-    const e = byShip.get(p.shipment_id) ?? { count: 0, units: 0 }
-    e.count++
-    e.units += unitsByPo.get(p.id)?.units ?? 0
-    byShip.set(p.shipment_id, e)
+    if (!p.shipment_id) continue
+    const arr = byShip.get(p.shipment_id) ?? []
+    arr.push(toItem(p, byPo, names))
+    byShip.set(p.shipment_id, arr)
   }
-  return list.map((s) => ({ ...s, transfer_count: byShip.get(s.id)?.count ?? 0, total_units: byShip.get(s.id)?.units ?? 0 }))
+  return list.map((s) => {
+    const items = byShip.get(s.id) ?? []
+    return { ...s, items, transfer_count: items.length, total_units: items.reduce((n, t) => n + t.units, 0) }
+  })
 }
 
 /** One shipment with every order (transfer + PO) loaded on it. */

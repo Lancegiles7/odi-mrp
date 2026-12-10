@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { listShipments, type ShipmentListRow } from '@/lib/shipments'
 import { NewShipmentButton } from '@/components/shipments/new-shipment-button'
-import { RouteFlags, StatusPill, fmtDate } from '@/components/shipments/shipment-bits'
+import { RouteFlags, StatusPill, FreightBadge, fmtDate } from '@/components/shipments/shipment-bits'
+import { POQuickView, type QuickViewLine } from '@/components/purchase-orders/po-quick-view'
 
 export const metadata: Metadata = { title: 'Shipments' }
 
@@ -30,6 +31,7 @@ export default async function ShipmentsPage() {
               <tr className="text-[11px] uppercase tracking-wide text-gray-500 border-b border-gray-200">
                 <th className="text-left font-semibold px-4 py-2.5">Shipment</th>
                 <th className="text-left font-semibold px-3 py-2.5">Route</th>
+                <th className="text-left font-semibold px-3 py-2.5">Freight</th>
                 <th className="text-left font-semibold px-3 py-2.5">Depart</th>
                 <th className="text-left font-semibold px-3 py-2.5">Arrive</th>
                 <th className="text-left font-semibold px-3 py-2.5">Status</th>
@@ -38,19 +40,43 @@ export default async function ShipmentsPage() {
               </tr>
             </thead>
             <tbody>
-              {shipments.map((s: ShipmentListRow) => (
+              {shipments.map((s: ShipmentListRow) => {
+                const freightWord = s.container_type === 'air' ? 'Air'
+                  : (s.container_type === '40ft' || s.container_type === '20ft' || s.container_type === 'lcl') ? 'Sea' : ''
+                const lines: QuickViewLine[] = s.items.map((it) => ({
+                  name: it.contents && it.contents !== '—' ? `${it.po_number} · ${it.contents}` : it.po_number,
+                  qty: it.units,
+                  uom: 'u',
+                  tag: it.kind === 'transfer' ? 'TRN' : 'PO',
+                }))
+                return (
                 <tr key={s.id} className="border-b border-gray-100 last:border-0 hover:bg-gray-50">
                   <td className="px-4 py-2.5">
-                    <Link href={`/shipments/${s.id}`} className="font-semibold text-emerald-800 hover:underline">{s.shipment_number}</Link>
+                    <span className="inline-flex items-center gap-2">
+                      <POQuickView
+                        poNumber={s.shipment_number}
+                        subtitle={`${s.direction === 'AU_TO_NZ' ? 'AU → NZ' : 'NZ → AU'}${freightWord ? ` · ${freightWord}` : ''}`}
+                        lines={lines}
+                        totalUnits={s.total_units}
+                        totalCost={0}
+                        footerLeft={s.carrier ?? null}
+                        href={`/shipments/${s.id}`}
+                        isTransfer={false}
+                        openLabel="shipment"
+                      />
+                      <Link href={`/shipments/${s.id}`} className="font-semibold text-emerald-800 hover:underline">{s.shipment_number}</Link>
+                    </span>
                   </td>
                   <td className="px-3 py-2.5"><RouteFlags direction={s.direction} /></td>
+                  <td className="px-3 py-2.5"><FreightBadge containerType={s.container_type} /></td>
                   <td className="px-3 py-2.5 whitespace-nowrap">{fmtDate(s.depart_date)}</td>
                   <td className="px-3 py-2.5 whitespace-nowrap">{fmtDate(s.arrive_date)}</td>
                   <td className="px-3 py-2.5"><StatusPill status={s.status} /></td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{s.transfer_count}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums font-medium">{s.total_units.toLocaleString()}</td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </table>
         </div>
