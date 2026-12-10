@@ -126,7 +126,10 @@ export async function loadIngredientStockLedger(): Promise<IngStockLedger> {
       .select('id, stock_move, pickup_date, expected_delivery_date, order_date')
       .eq('po_type', 'transfer')
       .in('stock_move', ['NZ_TO_AU', 'AU_TO_NZ'])
-      .in('status', ['submitted', 'partially_received']) as unknown as Promise<{ data: Array<{ id: string; stock_move: 'NZ_TO_AU' | 'AU_TO_NZ'; pickup_date: string | null; expected_delivery_date: string | null; order_date: string | null }> | null }>,
+      // 'received' included so a completed cross-market transfer still shows its
+      // OUT (source) and IN (destination) legs in the months it moved — otherwise
+      // a received ingredient transfer vanishes from the stocktake entirely.
+      .in('status', ['submitted', 'partially_received', 'received']) as unknown as Promise<{ data: Array<{ id: string; stock_move: 'NZ_TO_AU' | 'AU_TO_NZ'; pickup_date: string | null; expected_delivery_date: string | null; order_date: string | null }> | null }>,
   ])
   const { products, activeBomByProduct, activeBomByProductAu, unitsNz, unitsAu } = produced
 
@@ -226,13 +229,16 @@ export async function loadIngredientStockLedger(): Promise<IngStockLedger> {
     if (!ln.ingredient_id) continue
     const t = transferById.get(ln.purchase_order_id)
     if (!t) continue
-    const remaining = Math.max(0, Number(ln.quantity_ordered) - Number(ln.quantity_received))
-    if (remaining <= 0) continue
+    // The transfer moves the full ordered quantity between markets — show that OUT
+    // of the source and IN to the destination regardless of received status (a
+    // received transfer has quantity_received == ordered, so 'remaining' would be 0).
+    const moved = Math.max(0, Number(ln.quantity_ordered))
+    if (moved <= 0) continue
     const ing = ingById.get(ln.ingredient_id)
     const lineUom = (ln.unit_of_measure ?? '').trim().toLowerCase()
     const ingUom = (ing?.unit_of_measure ?? '').trim().toLowerCase()
     const qty = ((ingUom === 'kg' || ingUom === 'g' || ingUom === '') && lineUom === 'g')
-      ? convertGramsToIngredientUom(remaining, ing?.unit_of_measure ?? null) : remaining
+      ? convertGramsToIngredientUom(moved, ing?.unit_of_measure ?? null) : moved
     if (t.outMonth) addInbound(t.out === 'AU' ? transferOutAu : transferOutNz, ln.ingredient_id, t.outMonth, qty)
     if (t.inMonth)  addInbound(t.in  === 'AU' ? transferInAu  : transferInNz,  ln.ingredient_id, t.inMonth,  qty)
   }
