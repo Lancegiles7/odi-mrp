@@ -105,7 +105,7 @@ export async function loadIngredientStockLedger(): Promise<IngStockLedger> {
       // would show a stocktake nobody counts.
       .eq('category', 'purchased') as unknown as Promise<{ data: Array<{ id: string; sku_code: string; name: string; unit_of_measure: string | null; supplier_id: string | null; total_loaded_cost: number | null; total_loaded_cost_au: number | null; yield_pct: number | null }> | null }>,
     supabase.from('suppliers').select('id, name') as unknown as Promise<{ data: Array<{ id: string; name: string }> | null }>,
-    supabase.from('bom_items').select('bom_id, ingredient_id, quantity_g, wet_quantity_g, unit_quantity') as unknown as Promise<{ data: Array<{ bom_id: string; ingredient_id: string; quantity_g: number; wet_quantity_g: number | null; unit_quantity: number | null }> | null }>,
+    supabase.from('bom_items').select('bom_id, ingredient_id, quantity_g, wet_quantity_g, unit_quantity, yield_pct') as unknown as Promise<{ data: Array<{ bom_id: string; ingredient_id: string; quantity_g: number; wet_quantity_g: number | null; unit_quantity: number | null; yield_pct: number | null }> | null }>,
     supabase.from('purchase_orders')
       // 'received' is included so a received PO's stock is booked as inbound in its
       // delivery month — it shows in the ledger without waiting for a stocktake count.
@@ -133,7 +133,7 @@ export async function loadIngredientStockLedger(): Promise<IngStockLedger> {
   ])
   const { products, activeBomByProduct, activeBomByProductAu, unitsNz, unitsAu } = produced
 
-  const bomItemsByBom = new Map<string, Array<{ ingredient_id: string; quantity_g: number; wet_quantity_g: number | null; unit_quantity: number | null }>>()
+  const bomItemsByBom = new Map<string, Array<{ ingredient_id: string; quantity_g: number; wet_quantity_g: number | null; unit_quantity: number | null; yield_pct: number | null }>>()
   for (const it of bomItems ?? []) {
     if (!bomItemsByBom.has(it.bom_id)) bomItemsByBom.set(it.bom_id, [])
     bomItemsByBom.get(it.bom_id)!.push(it)

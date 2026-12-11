@@ -51,6 +51,8 @@ export interface IngredientDemandInput {
     wet_quantity_g?: number | null
     /** Count-priced lines (each/unit/case…) procure on this unit count, not grams. */
     unit_quantity?: number | null
+    /** Per-line production yield (fraction). NULL → fall back to the ingredient's yield_pct. */
+    yield_pct?: number | null
   }>>
 
   /** products keyed by id (non-deleted only). size_g / wet_weight_g drive the
@@ -231,7 +233,8 @@ export function aggregateIngredientDemand(input: IngredientDemandInput): Supplie
       // else the dry grams. Lifted by the product's contingency % AND by this
       // ingredient's own yield allowance (e.g. 5% on noodles for production loss).
       const isCount = isCountUom(row.ingredient.unit_of_measure)
-      const yieldMult = 1 + (Number(row.ingredient.yield_pct ?? 0) || 0)
+      // Per-line yield first, then the ingredient's own as a fallback.
+      const yieldMult = 1 + (Number(item.yield_pct ?? row.ingredient.yield_pct ?? 0) || 0)
       const perUnit = isCount
         ? (Number(item.unit_quantity ?? 1) || 0) * wastage * yieldMult
         : (Number(item.wet_quantity_g ?? item.quantity_g) || 0) * wastage * yieldMult

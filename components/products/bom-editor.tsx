@@ -15,6 +15,7 @@ interface EditorRow {
   wet_quantity_g: number | ''      // wet input g (freeze-dried); blank = same as dry
   unit_quantity: number | ''       // count for per-unit ingredients (drives cost); '' for weight items
   price_override: number | '' | null
+  yield_pct: number | ''            // per-line production yield as a PERCENT in the UI (14 = 14%); '' = none
   notes: string
   sort_order: number
   is_organic: boolean
@@ -44,6 +45,7 @@ function makeRow(item?: BomItemWithIngredient, idx?: number): EditorRow {
       wet_quantity_g: item.wet_quantity_g ?? '',
       unit_quantity: item.unit_quantity ?? '',
       price_override: item.price_override ?? '',
+      yield_pct: (item as { yield_pct?: number | null }).yield_pct != null ? Math.round(Number((item as { yield_pct?: number | null }).yield_pct) * 1000) / 10 : '',
       notes: item.notes ?? '',
       sort_order: item.sort_order,
       is_organic: item.ingredients.is_organic,
@@ -60,6 +62,7 @@ function makeRow(item?: BomItemWithIngredient, idx?: number): EditorRow {
     wet_quantity_g: '',
     unit_quantity: '',
     price_override: '',
+    yield_pct: '',
     notes: '',
     sort_order: idx ?? 0,
     is_organic: true,
@@ -151,6 +154,7 @@ export function BomEditor({ bomId, initialItems, ingredients, sizeG, servingSize
           wet_quantity_g: r.wet_quantity_g === '' ? null : Number(r.wet_quantity_g),
           unit_quantity: isCountUom(r.unit_of_measure) && r.unit_quantity !== '' ? Number(r.unit_quantity) : null,
           price_override: (r.price_override !== '' && r.price_override !== null) ? Number(r.price_override) : null,
+          yield_pct: r.yield_pct === '' ? null : Number(r.yield_pct) / 100,
           notes: r.notes || null,
           sort_order: i,
         }))
@@ -191,6 +195,7 @@ export function BomEditor({ bomId, initialItems, ingredients, sizeG, servingSize
               <th className="text-right px-3 py-2 font-medium text-gray-600 w-24">Dry g</th>
               <th className="text-right px-3 py-2 font-medium text-blue-600 w-24">Wet g</th>
               <th className="text-right px-3 py-2 font-medium text-indigo-600 w-20">Units</th>
+              <th className="text-right px-3 py-2 font-medium text-emerald-700 w-20">Yield %</th>
               <th className="text-right px-3 py-2 font-medium text-gray-600 w-20">%</th>
               <th className="text-right px-3 py-2 font-medium text-gray-600 w-24">$/kg</th>
               <th className="text-right px-3 py-2 font-medium text-gray-600 w-24">Override</th>
@@ -263,6 +268,21 @@ export function BomEditor({ bomId, initialItems, ingredients, sizeG, servingSize
                     ) : (
                       <div className="text-right text-gray-300">—</div>
                     )}
+                  </td>
+
+                  {/* Per-line production yield % (lifts cost + ingredient demand) */}
+                  <td className="px-2 py-1.5">
+                    <div className="relative">
+                      <input
+                        type="number" min="0" step="0.5"
+                        value={row.yield_pct}
+                        onChange={(e) => updateRow(row.key, { yield_pct: e.target.value === '' ? '' : Number(e.target.value) })}
+                        placeholder="0"
+                        title="Production yield allowance — lifts this line's cost and ingredient demand by (1 + yield)."
+                        className="w-full pr-5 pl-2 py-1 border border-emerald-200 rounded text-sm text-right text-emerald-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                      />
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs text-emerald-400 pointer-events-none">%</span>
+                    </div>
                   </td>
 
                   {/* % of pack */}

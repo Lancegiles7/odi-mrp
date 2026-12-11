@@ -955,6 +955,8 @@ export type EnhancementCategory = 'demand' | 'production' | 'ingredients' | 'pac
 
 // BOM item joined with its ingredient — used throughout BOM views/editor
 export type BomItemWithIngredient = BomItem & {
+  /** Per-line production yield (fraction). NULL → fall back to the ingredient's own yield_pct. */
+  yield_pct?: number | null
   ingredients: Pick<
     Ingredient,
     'id' | 'name' | 'sku_code' | 'unit_of_measure' | 'total_loaded_cost' | 'total_loaded_cost_au' | 'is_organic' | 'currency' | 'price'

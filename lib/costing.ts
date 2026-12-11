@@ -59,7 +59,9 @@ function costLine(item: BomItemWithIngredient, perUom: number): number {
   // Per-ingredient production yield (e.g. 5% on noodles) lifts the line cost so
   // it matches what the plan actually consumes. Product-level wastage is still
   // applied on the subtotal separately.
-  const yieldMult = 1 + (Number(item.ingredients.yield_pct ?? 0) || 0)
+  // Per-line yield (manufacturing loss) lifts the line cost; falls back to the
+  // ingredient's own yield when the line hasn't set one.
+  const yieldMult = 1 + (Number(item.yield_pct ?? item.ingredients.yield_pct ?? 0) || 0)
   return isCountUom(item.ingredients.unit_of_measure)
     ? lineUnits(item) * perUom * yieldMult
     : (lineWetGrams(item) / 1000) * perUom * yieldMult

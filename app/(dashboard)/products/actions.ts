@@ -76,6 +76,7 @@ export interface BomItemInput {
   wet_quantity_g?: number | null
   unit_quantity?: number | null
   price_override?: number | null
+  yield_pct?: number | null        // per-line production yield (fraction, e.g. 0.14)
   notes?: string | null
   sort_order: number
 }
@@ -330,6 +331,7 @@ export async function saveBomItems(
         unit_quantity:  item.unit_quantity ?? null,
         uom:            'g',
         price_override: item.price_override ?? null,
+        yield_pct:      item.yield_pct ?? null,
         notes:          item.notes ?? null,
         sort_order:     item.sort_order,
       }))
@@ -373,7 +375,7 @@ export async function addAuBuild(productId: string): Promise<{ ok: boolean; erro
   if (nzBom) {
     const { data: srcItems } = await supabase
       .from('bom_items')
-      .select('ingredient_id, quantity_g, wet_quantity_g, unit_quantity, uom, price_override, notes, sort_order')
+      .select('ingredient_id, quantity_g, wet_quantity_g, unit_quantity, uom, price_override, yield_pct, notes, sort_order')
       .eq('bom_id', nzBom.id) as { data: Array<Record<string, unknown>> | null }
     if (srcItems && srcItems.length > 0) {
       const { error: copyErr } = await supabase
@@ -433,7 +435,7 @@ export async function copyRecipe(
   const dst = from === 'NZ' ? au : nz
   if (!src || !dst) return { ok: false, error: 'Both an NZ and an AU recipe are needed to copy between them.' }
 
-  const cols = 'ingredient_id, quantity_g, wet_quantity_g, unit_quantity, uom, price_override, notes, sort_order'
+  const cols = 'ingredient_id, quantity_g, wet_quantity_g, unit_quantity, uom, price_override, yield_pct, notes, sort_order'
   const { data: srcItems, error: readErr } = await supabase
     .from('bom_items').select(cols).eq('bom_id', src.id) as
     { data: Array<Record<string, unknown>> | null; error: { message: string } | null }
